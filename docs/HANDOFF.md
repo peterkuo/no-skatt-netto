@@ -43,3 +43,11 @@
 
 - 預覽版號：`v001`（`version.js` 為 `'v001'`，`history/index.json` 首發為空陣列 `[]`）。
 - 轉正式版前待辦：依 `languages.md` 摘除 `Beta` 標籤時補齊全 18 語系 UI（目前 `[nb, en]` 雙語與 18 語外殼皆已就緒）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T16:15:49.078Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/no-skatt-netto（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/no-skatt-netto/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs no-skatt-netto --sync --queue` 投遞至 `webApps` 待合批收錄。
