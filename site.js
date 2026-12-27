@@ -1,8 +1,8 @@
 'use strict';
 
-// Adapt this guard when replacing the counter. Preserve any work in progress.
+// Calculator inputs persist immediately; safe to apply updates on demand.
 function canApplyUpdate() {
-  return count === 0;
+  return true;
 }
 
 const fromWebApps = (typeof window !== 'undefined' && window.__fromWebApps === true) ||

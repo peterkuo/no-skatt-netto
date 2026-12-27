@@ -1,41 +1,45 @@
 # no-skatt-netto 接手紀錄
 
-## 施工前查核與適用條件
+## 專案定位與發布狀態
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+- **分類與地區**：**(A) 類硬法規／硬格式地區限定 App**，`data-region="NO"`（Norway，挪威 Skatteetaten 薪資實領試算）。
+- **目前版本**：**`v001 · Beta`**（本機已完整建置並通過全部硬防線與評審團 2.1 驗收）。
+- **GH 發布狀態**：**待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`**（依 `R162` + `R181` 單線解耦原則，本機開發對話已完成 clean local commit，未執行 `gh repo create` 或 `git push`）。
 
-## 預覽編號
+## 驗收與評審團 2.1 紀錄（2026-12-27）
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+- **獨立評審團 2.1 最終分數**：**95 / 100**（首輪 92/100 經 3 項 P2 修繕複驗升至 95/100；**P0 = 0、P1 = 0、P2 = 0**；R105 / R110 / R099 / R053 / R127 / R130 / R132 / R170 / R203 全數 Pass）。
+- **單元與架構測試**（`node --test tools/verify.mjs`）：**20 / 20 PASS**（含 `LAW_META`、`Date.UTC()` `reviewDue` 跨年度檢查、2025/2026 Skatteetaten 公式精算與零尾差守恆、雙向反推、`[nb, en]` 語系與回退、`offline.html` 外連精確白名單、SW 隔離與孤兒控件檢核）。
+- **靜態掃描**（`stability-lint.mjs . --strict`）：**0 error / 0 warning**（1 info: `i18n-app-langs-scoped [nb, en]`）。
+- **混沌煙霧測試**（`stability-smoke.mjs`）：**8 / 8 gates PASS**（clean-load、corrupt-storage、viewports-overflow、mobile-vertical-overlap、fixed-sticky-occlusion、unreplaced-placeholders、offline-mode、rapid-clicks）。
+- **雙端實機量測（隔離 Context + `Browser.setDownloadBehavior: deny`）**：
+  - 桌機 `1280×800`：`scrollHeight=881`、`shRatio=1.101`（≤ 1.25）、`headerHeight=44px`、`scrollWidth=1265`（零水平溢位），五級 Trinnskatt 全露於 800px 視口。
+  - 手機 `390×844`：Tab 1 `scrollHeight=844`、`shRatio=1.000`（≤ 1.6）、`headerHeight=44px`（≤ 56px）、`scrollWidth=390`，底部動作列完整落於首屏；Tab 2 `shRatio=1.166`、`scrollWidth=390`。
 
-## 歷史版本
+## 公開目錄 18 語系名稱與一句話自然簡介草稿（R040）
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
+已於 `tools/directory-names.json` 填齊全 18 語系簡短名稱並註明挪威適用地區；以下為對應 18 語系一句話自然簡介草稿供公開清單上架使用：
 
-## 正式站瀏覽統計
+- `en`: Calculate Norwegian net salary, 5-tier Trinnskatt, Trygdeavgift, Minstefradrag, and 22% Alminnelig inntekt offline (Norway 2025–2026).
+- `zh-TW`: 離線試算挪威（NO）2025–2026 薪資實領、五級 Trinnskatt、Trygdeavgift、Minstefradrag 與 22% 一般所得稅。
+- `zh-CN`: 离线试算挪威（NO）2025–2026 税后实领薪资、五级 Trinnskatt、Trygdeavgift、Minstefradrag 与 22% 一般所得税。
+- `ja`: ノルウェー（NO）2025–2026年の手取り給与、5段階Trinnskatt、社会保険料、基礎控除をオフラインで試算します。
+- `ko`: 노르웨이(NO) 2025–2026년 실수령액, 5단계 Trinnskatt, 사회보장기여금, 기본공제를 오프라인으로 계산합니다.
+- `es`: Calcula sin conexión el salario neto en Noruega (2025–2026), Trinnskatt de 5 tramos, Trygdeavgift y deducciones oficiales.
+- `pt`: Calcule offline o salário líquido na Noruega (2025–2026), Trinnskatt de 5 faixas, Trygdeavgift e deduções oficiais.
+- `fr`: Calculez hors ligne le salaire net en Norvège (2025–2026), les 5 tranches de Trinnskatt, la Trygdeavgift et les abattements.
+- `de`: Berechnet offline das norwegische Nettogehalt (2025–2026) mit 5-stufiger Trinnskatt, Trygdeavgift und Freibeträgen.
+- `it`: Calcola offline lo stipendio netto in Norvegia (2025–2026) con Trinnskatt a 5 scaglioni, Trygdeavgift e detrazioni ufficiali.
+- `ru`: Офлайн-расчёт чистой зарплаты в Норвегии (2025–2026): 5 ступеней Trinnskatt, Trygdeavgift и стандартные вычеты.
+- `tr`: Norveç (NO) 2025–2026 net maaş, 5 kademeli Trinnskatt, Trygdeavgift ve vergi indirimlerini çevrimdışı hesaplayın.
+- `ar`: احسب صافي الراتب في النرويج (2025–2026) دون اتصال مع شرائح Trinnskatt الخمس وTrygdeavgift والخصومات الرسمية.
+- `hi`: नॉर्वे (NO) 2025–2026 के लिए शुद्ध वेतन, 5-स्तरीय Trinnskatt, Trygdeavgift और कटौतियों की ऑफ़लाइन गणना करें।
+- `bn`: নরওয়ে (NO) ২০২৫–২০২৬-এর নিট বেতন, ৫-স্তরের Trinnskatt, Trygdeavgift ও সরকারি কর ছাড় অফলাইনে হিসাব করুন।
+- `id`: Hitung gaji bersih Norwegia (2025–2026), Trinnskatt 5 tingkat, Trygdeavgift, dan potongan resmi secara luring.
+- `vi`: Tính lương thực nhận tại Na Uy (2025–2026), Trinnskatt 5 bậc, Trygdeavgift và các khoản khấu trừ ngoại tuyến.
+- `th`: คำนวณเงินเดือนสุทธิของนอร์เวย์ (2025–2026) ภาษี Trinnskatt 5 ขั้น Trygdeavgift และค่าลดหย่อนแบบออฟไลน์
 
-- 使用 taione 的 GoatCounter，限定正式站 /no-skatt-netto/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
+## 預覽與歷史版本
 
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 no-skatt-netto 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- 預覽版號：`v001`（`version.js` 為 `'v001'`，`history/index.json` 首發為空陣列 `[]`）。
+- 轉正式版前待辦：依 `languages.md` 摘除 `Beta` 標籤時補齊全 18 語系 UI（目前 `[nb, en]` 雙語與 18 語外殼皆已就緒）。

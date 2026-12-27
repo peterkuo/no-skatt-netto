@@ -8,7 +8,8 @@ import { offlineHTML } from './offline.mjs';
 import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
-const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const { APP_LANGS, messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,80 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
-  for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+test('(A)-class NO-only nb + en languages, 18 shell locales, and primary language fallback', () => {
+  assert.deepEqual(APP_LANGS, ['nb', 'en']);
+  assert.ok(Object.keys(messages).length >= 18);
+  for (const lang of APP_LANGS) {
+    const t = messages[lang];
+    assert.ok(t, lang + ' dictionary exists');
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['nb-NO', 'en-US']), 'nb');
+  assert.equal(detectLanguage(['no', 'en']), 'nb');
+  assert.equal(detectLanguage(['nn-NO', 'en']), 'nb');
+  assert.equal(detectLanguage(['en-GB', 'nb']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'nb']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'nb']), 'en');
+  assert.equal(detectLanguage([], 'fr-CA'), 'en');
+});
+
+test('LAW_META constants, Date.UTC cross-year overdue check, and Skatteetaten 2025-2026 calculation accuracy', () => {
+  assert.equal(calc.LAW_META.region, 'NO');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.equal(calc.LAW_META.authority, 'Skatteetaten');
+  assert.ok(calc.LAW_META.reviewDue && calc.LAW_META.officialUrl);
+
+  // Cross-year reviewDue checks via Date.UTC
+  assert.equal(calc.isReviewOverdue(calc.LAW_META, '2026-12-27'), false);
+  assert.equal(calc.isReviewOverdue(calc.LAW_META, '2026-12-31'), false);
+  assert.equal(calc.isReviewOverdue(calc.LAW_META, '2027-01-01'), true);
+
+  // Zero boundary & conservation invariant
+  const zero = calc.evaluateSalary({ year: 2026, amountNok: 0 });
+  assert.equal(zero.grossOre, 0);
+  assert.equal(zero.totalTaxOre, 0);
+  assert.equal(zero.netOre, 0);
+
+  // Below Trygdeavgift threshold (99,650 NOK) -> 0 Trygdeavgift, 0 Trinnskatt, 0 Alminnelig
+  const low = calc.evaluateSalary({ year: 2026, amountNok: 90_000 });
+  assert.equal(low.trygdeavgiftOre, 0);
+  assert.equal(low.trinnskattOre, 0);
+  assert.equal(low.alminneligTaxOre, 0);
+  assert.equal(low.netOre + low.totalTaxOre, low.grossOre);
+
+  // 2025 check: 650,000 NOK gross
+  // Minstefradrag: min(46%*650k=299k, 92,000) = 92,000
+  // Alminnelig base: 650,000 - 92,000 = 558,000; minus Personfradrag 108,550 = 449,450 * 22% = 98,879 kr
+  // Trygdeavgift 2025: 650,000 * 7.7% = 50,050 kr
+  // Trinnskatt 2025: (306050-217400)*1.7% + (650000-306050)*4.0% = 1507.05 + 13758.00 = 15,265.05 kr
+  const y2025 = calc.evaluateSalary({ year: 2025, amountNok: 650_000 });
+  assert.equal(y2025.minstefradragOre, 92_000 * 100);
+  assert.equal(y2025.alminneligTaxOre, 98_879 * 100);
+  assert.equal(y2025.trygdeavgiftOre, 50_050 * 100);
+  assert.equal(y2025.trinnskattOre, 1_526_505);
+  assert.equal(y2025.netOre + y2025.totalTaxOre, y2025.grossOre);
+
+  // 2026 check: 1,600,000 NOK gross (hits all 5 Trinnskatt tiers)
+  const y2026High = calc.evaluateSalary({ year: 2026, amountNok: 1_600_000 });
+  assert.equal(y2026High.activeTier, 5);
+  assert.equal(y2026High.trygdeavgiftOre, 1_600_000 * 7.6);
+  assert.equal(y2026High.netOre + y2026High.totalTaxOre, y2026High.grossOre);
+
+  // Finnmark & Nord-Troms exception (18.5% Alminnelig + 45,000 NOK deduction in 2026)
+  const finnmark = calc.evaluateSalary({ year: 2026, amountNok: 650_000, finnmark: true });
+  const std2026 = calc.evaluateSalary({ year: 2026, amountNok: 650_000, finnmark: false });
+  assert.equal(finnmark.alminneligRatePct, 18.5);
+  assert.equal(finnmark.finnmarkFradragOre, 45_000 * 100);
+  assert.ok(finnmark.netOre > std2026.netOre);
+
+  // Reverse Target Net -> Gross binary search accuracy
+  const targetNetNok = 500_000;
+  const rev = calc.evaluateSalary({ year: 2026, direction: 'net', amountNok: targetNetNok });
+  assert.ok(rev.netOre >= targetNetNok * 100);
+  assert.ok(rev.netOre - targetNetNok * 100 <= 100);
+  assert.equal(rev.netOre + rev.totalTaxOre, rev.grossOre);
 });
 
 test('one portable file with same version and full license', () => {
@@ -166,21 +230,21 @@ test('opening and worker replacement keep the installed release until a manual r
   assert.equal(installed,3);
 });
 
-test('only a click checks for updates and work in progress prevents a reload', async () => {
-  for (const busy of [false,true]) {
+test('only a click checks for updates and reloads only when dialog is open', async () => {
+  for (const dialogOpen of [true, false]) {
     let checks = 0, reloads = 0;
     const hint = {dataset:{text:"browserUpdates"}};
     const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
+      trash:{disabled:false}, undo:{disabled:true}};
     const document = {documentElement:{lang:'en'}, visibilityState:'visible',
-      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
+      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:dialogOpen} : null};
     const active = {postMessage(message,[port]) {
       assert.equal(message,'check-and-update');
       checks++;
       port.postMessage(10);
     }};
     const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
+    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009',
       matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
       location:{protocol:'https:', search:'', reload:() => reloads++}});
     assert.equal(hint.dataset.text,'updates');
@@ -188,7 +252,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
     assert.equal(checks,0);
     await elements.update.onclick();
     assert.equal(checks,1);
-    assert.equal(reloads,busy ? 0 : 1);
+    assert.equal(reloads,dialogOpen ? 1 : 0);
     assert.equal(elements.updateStatus.textContent,messages.en.updated);
   }
 });
@@ -202,7 +266,8 @@ test('reserve extra space below the top inset', () => {
 
 test('localized public directory names', t => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
+  assert.deepEqual(Object.keys(names).sort(),
+    'en zh-TW zh-CN ja ko es pt fr de it ru tr ar hi bn id vi th'.split(' ').sort());
   if (Object.values(names).every(name => name === '')) {
     return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
   }

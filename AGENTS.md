@@ -22,4 +22,9 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區與分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 `data-region="NO"`（Norway，專為挪威 Skatteetaten 薪資稅制打造）。
+- **版本狀態**：目前為 **`v001 · Beta`**（雙語 `[nb, en]` 豁免，非支援首選語系自動回退 `en`；摘除 `Beta` 轉正前須補齊全 18 語 UI）。
+- **法規常數與跨年度警示（R130）**：`calc.js` 導出 `LAW_META`（`region: 'NO'`, `taxYear: '2025-2026'`, `effectiveFrom: '2025-01-01'`, `reviewDue: '2026-12-31'`, `authority: 'Skatteetaten'`, `officialUrl: 'https://www.skatteetaten.no/satser/'`），並採 `Date.UTC()` 比對 `reviewDue`；逾期顯示 `#lawExpiryBanner` 低調黃條並保持試算開放。
+- **核心演算法**：全額採**整數 øre（1 NOK = 100 øre）**運算確保 `netOre + totalTaxOre === grossOre` 零尾差守恆；涵蓋 2025（7.7% Trygdeavgift、1.7%–17.7% Trinnskatt、92,000 Minstefradrag 上限、108,550 Personfradrag）與 2026（7.6% Trygdeavgift、1.7%–17.8% Trinnskatt、95,700 Minstefradrag 上限、114,540 Personfradrag）、22% / 18.5%（Finnmark & Nord-Troms）Alminnelig inntekt 與 Target Net → Gross 二分反推。
+- **雙導流與頂列（R127/R110/R053）**：`#language` 與 `#share` 收進「？」彈窗頂端，`#moreApps` 只放「？」底部，手機 `<header>` 維持單行 `44px`（≤ 56px）。
+- **驗收命令**：`node tools/prepare-preview.mjs`、`node --test tools/verify.mjs`、`node ../webapp-kit/tools/stability-lint.mjs . --strict`、`node ../webapp-kit/tools/stability-smoke.mjs .`。
