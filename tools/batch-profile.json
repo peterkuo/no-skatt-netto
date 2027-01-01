@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "NO-SKATT-NETTO-AMOUNT-001",
+      "regional": true
+    },
+    "grossSalaryField": {
+      "kind": "field",
+      "basis": "NO-SKATT-NETTO-P1-001",
+      "regional": true
+    },
+    "extraDeductionField": {
+      "kind": "field",
+      "basis": "NO-SKATT-NETTO-FIELD-DEDUCTION",
+      "regional": true
+    },
+    "trygdeavgiftFloor2026": {
+      "kind": "boundary",
+      "basis": "NO-SKATT-NETTO-BOUNDARY-TRYGD",
+      "regional": true
+    },
+    "trinnskattT1_2026": {
+      "kind": "boundary",
+      "basis": "NO-SKATT-NETTO-BOUNDARY-T1",
+      "regional": true
+    },
+    "taxYearSwitch2025vs2026": {
+      "kind": "boundary",
+      "basis": "NO-SKATT-NETTO-BOUNDARY-YEAR",
+      "regional": true
+    }
+  }
+}

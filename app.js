@@ -65,7 +65,8 @@ const DEFAULT_STATE = {
   amountNok: 650_000,
   extraDeductionNok: 0,
   finnmark: false,
-  activeTab: 'inputs'
+  activeTab: 'inputs',
+  exactAnnual: null
 };
 
 function loadState() {
@@ -76,7 +77,14 @@ function loadState() {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_STATE };
     const cfg = normalizeConfig(parsed);
     const activeTab = parsed.activeTab === 'breakdown' ? 'breakdown' : 'inputs';
-    return { ...cfg, activeTab };
+    const exactAnnual = cfg.period === 'monthly' &&
+      Number.isFinite(parsed.exactAnnual) &&
+      parsed.exactAnnual >= 0 &&
+      parsed.exactAnnual <= MAX_GROSS_NOK &&
+      Math.round(parsed.exactAnnual / 12) === Math.round(cfg.amountNok)
+      ? Math.round(parsed.exactAnnual * 100) / 100
+      : null;
+    return { ...cfg, activeTab, exactAnnual };
   } catch {
     return { ...DEFAULT_STATE };
   }
@@ -84,10 +92,16 @@ function loadState() {
 
 let state = loadState();
 let lastResult = null;
+const fieldErrors = {
+  salaryInput: null,
+  extraDeductionInput: null
+};
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+    const payload = { ...state };
+    if (payload.exactAnnual == null) delete payload.exactAnnual;
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(payload));
   } catch {}
 }
 
@@ -116,10 +130,67 @@ function fmtPct(val, digits = 1) {
   return `${Number(val).toFixed(digits)}%`;
 }
 
-function parseAmountInput(raw) {
-  const cleaned = String(raw || '').replace(/[^\d]/g, '');
-  if (!cleaned) return 0;
-  return clampNok(Number(cleaned), 0);
+function maxInputNokForSalary() {
+  return state.period === 'monthly' ? Math.floor(MAX_GROSS_NOK / 12) : MAX_GROSS_NOK;
+}
+
+function errorTextFor(err, maxNok) {
+  if (!err) return '';
+  if (err.reason === 'empty') return t('invalidEmpty');
+  if (err.reason === 'negative-not-allowed' || err.reason === 'negative-target-net' || err.reason === 'forbidden-symbol-minus') {
+    return t('invalidNegative');
+  }
+  if (err.reason === 'above-max' || err.reason === 'above-max-gross' || err.status === 'outOfRange') {
+    return t('invalidRange').replace('{max}', fmtNokPlain(maxNok));
+  }
+  if (err.reason === 'reverse-unreachable') return t('reverseUnreachable');
+  return t('invalidFormat');
+}
+
+function updateFieldErrorDom(inputId, err, maxNok) {
+  const input = el(inputId);
+  if (!input) return;
+  const errId = inputId + 'Error';
+  const box = input.closest('.input-box');
+  const existing = el(errId);
+  if (!err) {
+    if (existing) existing.remove();
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-errormessage');
+    if (box) box.classList.remove('is-invalid');
+    return;
+  }
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-errormessage', errId);
+  if (box) box.classList.add('is-invalid');
+  const node = existing || document.createElement('small');
+  node.id = errId;
+  node.className = 'field-error';
+  node.setAttribute('role', 'alert');
+  node.textContent = errorTextFor(err, maxNok);
+  if (!existing && box) {
+    box.insertAdjacentElement('afterend', node);
+  }
+}
+
+function parseFieldValue(inputId, raw, { allowEmpty, maxNok }) {
+  const trimmed = String(raw ?? '').trim();
+  const hasMinus = /^[-−－]/.test(trimmed);
+  const parsed = parseNokInput(trimmed, { allowEmpty, maxNok });
+  if (parsed.status !== 'ok') {
+    const reason = hasMinus ? 'negative-not-allowed' : parsed.reason;
+    fieldErrors[inputId] = { status: parsed.status, reason, maxNok };
+    return null;
+  }
+  fieldErrors[inputId] = null;
+  return parsed;
+}
+
+function clearFieldErrors() {
+  fieldErrors.salaryInput = null;
+  fieldErrors.extraDeductionInput = null;
+  updateFieldErrorDom('salaryInput', null, maxInputNokForSalary());
+  updateFieldErrorDom('extraDeductionInput', null, MAX_GROSS_NOK);
 }
 
 function setActiveTab(tab) {
@@ -132,10 +203,38 @@ function setActiveTab(tab) {
   saveState();
 }
 
+function setActionsDisabled(disabled) {
+  const copyBtn = el('copySummary');
+  const printBtn = el('printBtn');
+  if (copyBtn) copyBtn.disabled = disabled;
+  if (printBtn) printBtn.disabled = disabled;
+}
+
+function renderRetracted(reasonText) {
+  lastResult = null;
+  el('heroLabel').textContent = t('invalidHeroLabel');
+  el('heroMain').textContent = '—';
+  el('heroSub').textContent = reasonText || t('invalidHeroSub');
+  el('marginalBadge').textContent = `${state.year} · —`;
+  el('barNet').style.width = '0%';
+  el('barAlminnelig').style.width = '0%';
+  el('barTrygd').style.width = '0%';
+  el('barTrinn').style.width = '0%';
+  el('pctNet').textContent = '—';
+  el('pctAlm').textContent = '—';
+  el('pctTrygd').textContent = '—';
+  el('pctTrinn').textContent = '—';
+  for (const id of ['bdGross', 'bdMinste', 'bdExtraDed', 'bdFinnmark', 'bdPerson', 'bdAlmBase',
+    'bdAlmTax', 'bdTrygd', 'bdTrinn', 'bdTotalTax', 'bdNetAnnual', 'bdNetMonthly', 'bdTrekk105']) {
+    const node = el(id);
+    if (node) node.textContent = '—';
+  }
+  el('trinnRows').textContent = '';
+  setActionsDisabled(true);
+}
+
 function render() {
-  const res = evaluateSalary(state);
-  lastResult = res;
-  const spec = TAX_YEARS[res.year];
+  const spec = TAX_YEARS[state.year] || TAX_YEARS[2026];
 
   // Cross-year expiry banner (R130)
   const banner = el('lawExpiryBanner');
@@ -166,16 +265,44 @@ function render() {
     : (state.period === 'monthly' ? 'salaryLabelGrossMonthly' : 'salaryLabelGrossAnnual');
   el('salaryLabel').textContent = t(labelKey);
 
+  // Update field error banners
+  const salaryMax = maxInputNokForSalary();
+  updateFieldErrorDom('salaryInput', fieldErrors.salaryInput, salaryMax);
+  updateFieldErrorDom('extraDeductionInput', fieldErrors.extraDeductionInput, MAX_GROSS_NOK);
+
+  const activeErr = fieldErrors.salaryInput || fieldErrors.extraDeductionInput;
+  if (activeErr) {
+    el('salaryEquiv').textContent = '';
+    for (const btn of document.querySelectorAll('.preset-btn')) btn.classList.remove('is-active');
+    renderRetracted(errorTextFor(activeErr, activeErr.maxNok || salaryMax));
+    return;
+  }
+
+  const annual = state.exactAnnual ?? (state.period === 'monthly' ? state.amountNok * 12 : state.amountNok);
+  const res = evaluateSalary(
+    state.exactAnnual == null
+      ? state
+      : { ...state, period: 'annual', amountNok: annual }
+  );
+
+  if (!res || !res.ok) {
+    const msg = res?.reason === 'above-max-gross' ? t('reverseUnreachable') : t('invalidHeroSub');
+    renderRetracted(msg);
+    return;
+  }
+
+  setActionsDisabled(false);
+  lastResult = res;
+
   const equivText = state.period === 'monthly'
-    ? t('equivAnnual').replace('{amt}', fmtNokPlain(state.amountNok * 12))
+    ? t('equivAnnual').replace('{amt}', fmtNokPlain(annual))
     : t('equivMonthly').replace('{amt}', fmtNokPlain(Math.round(state.amountNok / 12)));
   el('salaryEquiv').textContent = equivText;
 
   // Presets highlight (normalized to annual NOK)
-  const effectivePresetTarget = state.period === 'monthly' ? state.amountNok * 12 : state.amountNok;
   for (const btn of document.querySelectorAll('.preset-btn')) {
     const val = Number(btn.dataset.preset);
-    btn.classList.toggle('is-active', Math.abs(effectivePresetTarget - val) <= 6);
+    btn.classList.toggle('is-active', Math.abs(annual - val) <= 6);
   }
 
   // Hero card
@@ -283,6 +410,7 @@ function render() {
 }
 
 function syncInputsFromState() {
+  clearFieldErrors();
   el('salaryInput').value = String(state.amountNok);
   el('extraDeductionInput').value = String(state.extraDeductionNok);
   setActiveTab(state.activeTab);
@@ -374,13 +502,20 @@ if (shareBtn) {
 el('tabInputs').onclick = () => setActiveTab('inputs');
 el('tabBreakdown').onclick = () => setActiveTab('breakdown');
 
-el('year2026Btn').onclick = () => { state.year = 2026; saveState(); render(); };
-el('year2025Btn').onclick = () => { state.year = 2025; saveState(); render(); };
+el('year2026Btn').onclick = () => { state.year = 2026; if (!fieldErrors.salaryInput && !fieldErrors.extraDeductionInput) saveState(); render(); };
+el('year2025Btn').onclick = () => { state.year = 2025; if (!fieldErrors.salaryInput && !fieldErrors.extraDeductionInput) saveState(); render(); };
 
 el('periodAnnualBtn').onclick = () => {
   if (state.period === 'annual') return;
+  if (fieldErrors.salaryInput) {
+    state.period = 'annual';
+    parseFieldValue('salaryInput', el('salaryInput').value, { allowEmpty: false, maxNok: maxInputNokForSalary() });
+    render();
+    return;
+  }
   state.period = 'annual';
-  state.amountNok = clampNok(state.amountNok * 12, 650_000);
+  state.amountNok = state.exactAnnual ?? clampNok(state.amountNok * 12, 650_000);
+  state.exactAnnual = null;
   el('salaryInput').value = String(state.amountNok);
   saveState();
   render();
@@ -388,6 +523,13 @@ el('periodAnnualBtn').onclick = () => {
 
 el('periodMonthlyBtn').onclick = () => {
   if (state.period === 'monthly') return;
+  if (fieldErrors.salaryInput) {
+    state.period = 'monthly';
+    parseFieldValue('salaryInput', el('salaryInput').value, { allowEmpty: false, maxNok: maxInputNokForSalary() });
+    render();
+    return;
+  }
+  state.exactAnnual = state.amountNok;
   state.period = 'monthly';
   state.amountNok = clampNok(Math.round(state.amountNok / 12), 54_000);
   el('salaryInput').value = String(state.amountNok);
@@ -395,50 +537,70 @@ el('periodMonthlyBtn').onclick = () => {
   render();
 };
 
-el('dirGrossBtn').onclick = () => { state.direction = 'gross'; saveState(); render(); };
-el('dirNetBtn').onclick = () => { state.direction = 'net'; saveState(); render(); };
+el('dirGrossBtn').onclick = () => { state.direction = 'gross'; if (!fieldErrors.salaryInput && !fieldErrors.extraDeductionInput) saveState(); render(); };
+el('dirNetBtn').onclick = () => { state.direction = 'net'; if (!fieldErrors.salaryInput && !fieldErrors.extraDeductionInput) saveState(); render(); };
 
 el('salaryInput').oninput = () => {
-  state.amountNok = parseAmountInput(el('salaryInput').value);
-  saveState();
+  const parsed = parseFieldValue('salaryInput', el('salaryInput').value, {
+    allowEmpty: false,
+    maxNok: maxInputNokForSalary()
+  });
+  if (parsed) {
+    state.exactAnnual = null;
+    state.amountNok = parsed.nok;
+    if (!fieldErrors.extraDeductionInput) saveState();
+  }
   render();
 };
 
 el('extraDeductionInput').oninput = () => {
-  state.extraDeductionNok = parseAmountInput(el('extraDeductionInput').value);
-  saveState();
+  const parsed = parseFieldValue('extraDeductionInput', el('extraDeductionInput').value, {
+    allowEmpty: true,
+    maxNok: MAX_GROSS_NOK
+  });
+  if (parsed) {
+    state.extraDeductionNok = parsed.nok;
+    if (!fieldErrors.salaryInput) saveState();
+  }
   render();
 };
 
 el('stepDownBtn').onclick = () => {
   const step = state.period === 'monthly' ? 2000 : 25000;
+  fieldErrors.salaryInput = null;
+  state.exactAnnual = null;
   state.amountNok = clampNok(Math.max(0, state.amountNok - step), 0);
   el('salaryInput').value = String(state.amountNok);
-  saveState();
+  if (!fieldErrors.extraDeductionInput) saveState();
   render();
 };
 
 el('stepUpBtn').onclick = () => {
   const step = state.period === 'monthly' ? 2000 : 25000;
-  state.amountNok = clampNok(state.amountNok + step, 0);
+  const maxNok = maxInputNokForSalary();
+  fieldErrors.salaryInput = null;
+  state.exactAnnual = null;
+  state.amountNok = Math.min(maxNok, clampNok(state.amountNok + step, 0));
   el('salaryInput').value = String(state.amountNok);
-  saveState();
+  if (!fieldErrors.extraDeductionInput) saveState();
   render();
 };
 
 for (const btn of document.querySelectorAll('.preset-btn')) {
   btn.onclick = () => {
     const annual = Number(btn.dataset.preset);
+    fieldErrors.salaryInput = null;
+    state.exactAnnual = state.period === 'monthly' ? annual : null;
     state.amountNok = state.period === 'monthly' ? Math.round(annual / 12) : annual;
     el('salaryInput').value = String(state.amountNok);
-    saveState();
+    if (!fieldErrors.extraDeductionInput) saveState();
     render();
   };
 }
 
 el('finnmarkBtn').onclick = () => {
   state.finnmark = !state.finnmark;
-  saveState();
+  if (!fieldErrors.salaryInput && !fieldErrors.extraDeductionInput) saveState();
   render();
 };
 
@@ -458,7 +620,7 @@ el('sampleBtn').onclick = () => {
 
 el('resetBtn').onclick = () => {
   const prev = { ...state };
-  state = { ...state, amountNok: 0, extraDeductionNok: 0, finnmark: false };
+  state = { ...state, exactAnnual: null, amountNok: 0, extraDeductionNok: 0, finnmark: false };
   syncInputsFromState();
   saveState();
   render();
@@ -470,10 +632,13 @@ el('resetBtn').onclick = () => {
   });
 };
 
-el('printBtn').onclick = () => window.print();
+el('printBtn').onclick = () => {
+  if (!lastResult || fieldErrors.salaryInput || fieldErrors.extraDeductionInput) return;
+  window.print();
+};
 
 el('copySummary').onclick = async () => {
-  if (!lastResult) return;
+  if (!lastResult || fieldErrors.salaryInput || fieldErrors.extraDeductionInput) return;
   const r = lastResult;
   const text = t('summaryTemplate')
     .replace('{year}', String(r.year))

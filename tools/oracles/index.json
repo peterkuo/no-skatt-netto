@@ -1,0 +1,459 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "no-skatt-netto",
+  "cases": [
+    {
+      "id": "NO-2026-ZERO",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "0",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "grossOre": "0",
+        "totalTaxOre": "0",
+        "netOre": "0",
+        "effectiveTaxBps": "0",
+        "marginalTaxBps": "0"
+      },
+      "derivation": [
+        "Zero salary yields 0 minstefradrag, 0 alminnelig tax, 0 trygdeavgift, 0 trinnskatt",
+        "effectiveTaxBps=0, marginalTaxBps=0, netOre=0"
+      ]
+    },
+    {
+      "id": "NO-2026-FRIKORT-99650",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#case-1"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "99650",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "grossOre": "9965000",
+        "minstefradragOre": "4583900",
+        "alminneligTaxOre": "0",
+        "trygdeavgiftOre": "0",
+        "trinnskattOre": "0",
+        "totalTaxOre": "0",
+        "netOre": "9965000"
+      },
+      "derivation": [
+        "Minstefradrag: 99,650 * 46% = 45,839.00 kr (below 95,700 kr cap)",
+        "Alminnelig taxable: max(0, 99,650 - 45,839 - 114,540) = 0",
+        "Trygdeavgift: Y <= 99,650 -> 0 kr; Trinnskatt: Y < 226,100 -> 0 kr",
+        "Total tax = 0.00 kr, Net = 99,650.00 kr (9,965,000 øre)"
+      ]
+    },
+    {
+      "id": "NO-2026-PHASEIN-110000",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "110000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "grossOre": "11000000",
+        "minstefradragOre": "5060000",
+        "alminneligTaxOre": "0",
+        "trygdPhaseInApplied": true,
+        "trygdeavgiftOre": "258750",
+        "trinnskattOre": "0",
+        "totalTaxOre": "258750",
+        "netOre": "10741250"
+      },
+      "derivation": [
+        "Minstefradrag: 110,000 * 46% = 50,600.00 kr; Alminnelig base 59,400 < 114,540 -> almTax = 0",
+        "Full trygdeavgift: 110,000 * 7.6% = 8,360.00 kr",
+        "25% phase-in: (110,000 - 99,650) * 25% = 10,350 * 0.25 = 2,587.50 kr (< 8,360) -> phase-in applies",
+        "Total tax = 2,587.50 kr (258,750 øre), Net = 107,412.50 kr (10,741,250 øre)"
+      ]
+    },
+    {
+      "id": "NO-2026-GROSS-300000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#case-2"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "300000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "minstefradragOre": "9570000",
+        "taxableAlminneligOre": "8976000",
+        "alminneligTaxOre": "1974720",
+        "trygdeavgiftOre": "2280000",
+        "trinnskattOre": "125630",
+        "totalTaxOre": "4380350",
+        "netOre": "25619650"
+      },
+      "derivation": [
+        "Minstefradrag: min(95,700, 300,000 * 0.46 = 138,000) = 95,700.00 kr",
+        "Alminnelig taxable: 300,000 - 95,700 - 114,540 = 89,760.00 kr -> * 22% = 19,747.20 kr",
+        "Trygdeavgift: 300,000 * 7.6% = 22,800.00 kr (phase-in 50,087.50 > 22,800)",
+        "Trinnskatt T1: (300,000 - 226,100) * 1.7% = 73,900 * 0.017 = 1,256.30 kr",
+        "Total tax = 19,747.20 + 22,800.00 + 1,256.30 = 43,803.50 kr; Net = 256,196.50 kr"
+      ]
+    },
+    {
+      "id": "NO-2026-GROSS-600000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#case-3"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "600000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "alminneligTaxOre": "8574720",
+        "trygdeavgiftOre": "4560000",
+        "trinnskattOre": "1283540",
+        "totalTaxOre": "14418260",
+        "netOre": "45581740"
+      },
+      "derivation": [
+        "Alminnelig taxable: 600,000 - 95,700 - 114,540 = 389,760 -> * 22% = 85,747.20 kr",
+        "Trygdeavgift: 600,000 * 7.6% = 45,600.00 kr",
+        "Trinnskatt: T1 (318,300-226,100)*1.7% = 1,567.40 + T2 (600,000-318,300)*4.0% = 11,268.00 -> 12,835.40 kr",
+        "Total tax = 144,182.60 kr; Net = 455,817.40 kr"
+      ]
+    },
+    {
+      "id": "NO-2026-GROSS-1000000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#case-4"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "1000000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "alminneligTaxOre": "17374720",
+        "trygdeavgiftOre": "7600000",
+        "trinnskattOre": "5612245",
+        "totalTaxOre": "30586965",
+        "netOre": "69413035"
+      },
+      "derivation": [
+        "Alminnelig: (1,000,000 - 95,700 - 114,540) * 22% = 789,760 * 0.22 = 173,747.20 kr",
+        "Trygdeavgift: 1,000,000 * 7.6% = 76,000.00 kr",
+        "Trinnskatt: T1 1,567.40 + T2 16,270.00 + T3 34,941.85 + T4 (1,000,000-980,100)*16.8% = 3,343.20 -> 56,122.45 kr",
+        "Total tax = 305,869.65 kr; Net = 694,130.35 kr"
+      ]
+    },
+    {
+      "id": "NO-2026-GROSS-1600000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md#case-5"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "1600000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "alminneligTaxOre": "30574720",
+        "trygdeavgiftOre": "12160000",
+        "trinnskattOre": "15825045",
+        "totalTaxOre": "58559765",
+        "netOre": "101440235",
+        "marginalTaxBps": "4740"
+      },
+      "derivation": [
+        "Alminnelig: (1,600,000 - 95,700 - 114,540) * 22% = 1,389,760 * 0.22 = 305,747.20 kr",
+        "Trygdeavgift: 1,600,000 * 7.6% = 121,600.00 kr",
+        "Trinnskatt: 1,567.40 + 16,270.00 + 34,941.85 + 81,832.80 + (1,600,000-1,467,200)*17.8% (23,638.40) = 158,250.45 kr",
+        "Total tax = 585,597.65 kr; Net = 1,014,402.35 kr; Marginal = 22.0 + 7.6 + 17.8 = 47.4%"
+      ]
+    },
+    {
+      "id": "NO-2026-FINNMARK-650000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "650000",
+        "extraDeductionNok": "0",
+        "finnmark": true
+      },
+      "expected": {
+        "finnmarkFradragOre": "4500000",
+        "alminneligRateBps": "185",
+        "taxableAlminneligOre": "39476000",
+        "alminneligTaxOre": "7303060",
+        "trygdeavgiftOre": "4940000",
+        "trinnskattOre": "1483540",
+        "totalTaxOre": "13726600",
+        "netOre": "51273400"
+      },
+      "derivation": [
+        "Finnmark 2026: extra deduction 45,000 kr, Alminnelig rate 18.5%",
+        "Alminnelig taxable: 650,000 - 95,700 - 45,000 - 114,540 = 394,760.00 kr -> * 18.5% = 73,030.60 kr",
+        "Trygdeavgift: 650,000 * 7.6% = 49,400.00 kr",
+        "Trinnskatt: 1,567.40 + (650,000-318,300)*4.0% (13,268.00) = 14,835.40 kr",
+        "Total tax = 137,266.00 kr; Net = 512,734.00 kr"
+      ]
+    },
+    {
+      "id": "NO-2025-GROSS-650000",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "no-skatt-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "S2",
+        "tools/verify.mjs"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "650000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "minstefradragOre": "9200000",
+        "taxableAlminneligOre": "44945000",
+        "alminneligTaxOre": "9887900",
+        "trygdeavgiftOre": "5005000",
+        "trinnskattOre": "1526505",
+        "totalTaxOre": "16419405",
+        "netOre": "48580595"
+      },
+      "derivation": [
+        "2025 Minstefradrag cap 92,000 kr; Personfradrag 108,550 kr",
+        "Alminnelig taxable: 650,000 - 92,000 - 108,550 = 449,450 -> * 22% = 98,879.00 kr",
+        "Trygdeavgift 2025: 650,000 * 7.7% = 50,050.00 kr",
+        "Trinnskatt 2025: (306,050-217,400)*1.7% (1,507.05) + (650,000-306,050)*4.0% (13,758.00) = 15,265.05 kr",
+        "Total tax = 164,194.05 kr; Net = 485,805.95 kr"
+      ]
+    },
+    {
+      "id": "NO-2025-GROSS-1500000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-skatt-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "S2"
+      ],
+      "input": {
+        "annualGrossSalaryNok": "1500000",
+        "extraDeductionNok": "0",
+        "finnmark": false
+      },
+      "expected": {
+        "alminneligTaxOre": "28587900",
+        "trygdeavgiftOre": "11550000",
+        "trinnskattOre": "14476200",
+        "totalTaxOre": "54614100",
+        "netOre": "95385900",
+        "marginalTaxBps": "4740"
+      },
+      "derivation": [
+        "Alminnelig 2025: (1,500,000 - 92,000 - 108,550) * 22% = 1,299,450 * 0.22 = 285,879.00 kr",
+        "Trygdeavgift 2025: 1,500,000 * 7.7% = 115,500.00 kr",
+        "Trinnskatt 2025: 1,507.05 + 15,644.00 + 33,599.25 + 78,214.45 + (1,500,000-1,410,750)*17.7% (15,797.25) = 144,762.00 kr",
+        "Total tax = 546,141.00 kr; Net = 953,859.00 kr; Marginal = 22.0 + 7.7 + 17.7 = 47.4%"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "NO-SKATT-NETTO-AMOUNT-001",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "allowSpaceGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "min": "0",
+      "max": "10000000000",
+      "grouped": [
+        "650,000",
+        65000000
+      ],
+      "extra": [
+        [
+          "650 000",
+          65000000
+        ],
+        [
+          "1 000 000.50",
+          100000050
+        ]
+      ]
+    },
+    "fields": {
+      "grossSalaryField": {
+        "basis": "NO-SKATT-NETTO-P1-001",
+        "field": "annualGrossSalaryNok",
+        "outputId": "netOre",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "600000",
+          45581740
+        ],
+        "cases": [
+          [
+            "-1",
+            null
+          ],
+          [
+            "",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "100000001",
+            null
+          ]
+        ]
+      },
+      "extraDeductionField": {
+        "basis": "NO-SKATT-NETTO-FIELD-DEDUCTION",
+        "field": "extraDeductionNok",
+        "outputId": "netOre",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "0",
+          48901740
+        ],
+        "cases": [
+          [
+            "-100",
+            null
+          ],
+          [
+            "xyz",
+            null
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "trygdeavgiftFloor2026": {
+        "basis": "NO-SKATT-NETTO-BOUNDARY-TRYGD",
+        "field": "annualGrossSalaryNok",
+        "outputId": "trygdeavgiftOre",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "99650",
+          0
+        ],
+        "at": [
+          "99651",
+          25
+        ],
+        "after": [
+          "143200",
+          1088320
+        ]
+      },
+      "trinnskattT1_2026": {
+        "basis": "NO-SKATT-NETTO-BOUNDARY-T1",
+        "field": "annualGrossSalaryNok",
+        "outputId": "trinnskattOre",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "226099",
+          0
+        ],
+        "at": [
+          "226100",
+          0
+        ],
+        "after": [
+          "226200",
+          170
+        ]
+      },
+      "taxYearSwitch2025vs2026": {
+        "basis": "NO-SKATT-NETTO-BOUNDARY-YEAR",
+        "field": "annualGrossSalaryNok",
+        "outputId": "netOre",
+        "before": [
+          {
+            "annualGrossSalaryNok": "650000",
+            "evaluationDate": "2025-12-31"
+          },
+          48580595
+        ],
+        "at": [
+          {
+            "annualGrossSalaryNok": "650000",
+            "evaluationDate": "2026-01-01"
+          },
+          48901740
+        ],
+        "after": [
+          {
+            "annualGrossSalaryNok": "650000",
+            "evaluationDate": "2026-12-31"
+          },
+          48901740
+        ]
+      }
+    }
+  }
+}

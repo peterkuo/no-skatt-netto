@@ -51,3 +51,19 @@
 - **正式網址**：https://peterkuo.github.io/no-skatt-netto/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs no-skatt-netto --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## v002 A 軌同位取代（calculator-kit@1.1.0，2027-01-01）
+
+- **換代結論**：以 `calculator-kit@1.1.0`（`calc-kit.js` + `calc-descriptor.js` + `tools/calculator-kit/descriptor.json` + `tools/oracles/index.json` + `tools/batch-profile.json` + `tools/batch-probes.mjs`）完成同位取代，`calc.js` 轉為零重複公式單引擎薄殼（`TAX_YEARS` / `LAW_META` 均自 descriptor 衍生，forward 運算 100% 走 `CalculatorKit.createCalculatorEngine(DESC)`，reverse Target Net → Gross 呼叫同一引擎做整數 øre 二分搜尋）。
+- **Parity Matrix 摘要**：16 項既有功能與賣點零閹割（2025/2026 雙年度 `ruleSets`、22%/18.5% Finnmark & Tiltakssonen、Minstefradrag 46% 上限、額外扣除額、Trygdeavgift 99,650 門檻 + 25% 過渡、5 級 Trinnskatt、10.5 個月扣繳參考、Sample/Reset+Undo、Copy/Print A4、`nb`/`en` 雙語與 18 語殼、R130 逾期黃條、既有 `no-skatt-netto.state.v1` 與 `no-skatt-netto.language` 無損續用與回退）；並正式收斂兩項歷史缺陷：
+  - `NO-SKATT-NETTO-P1-001`（`corrected`）：雙欄位（`salaryInput`、`extraDeductionInput`）接入 `parseStrictInputNumber`，嚴格拒絕負號（`-`/`−`/`－`）、空值（必填）、非數字與超上限，保留輸入原文並誠實撤回結果（`'—'`）且停用複製/列印，輸入合法值（如 `40000`）即時恢復。
+  - `NO-SKATT-NETTO-P2-001`（`corrected`）：保留 `exactAnnual` 於狀態與 `localStorage`，`650,000 → 月薪 54,167 → reload → 年薪 650,000` 往返不漂移。
+- **法規覆核日（R274 / 不順延原則）**：`descriptor.json` 與 `calc.js` 保守維持 `reviewDue: '2026-12-31'`（不因換代順延至 `LAW-SPEC.md` 註記之 `2027-01-01`）；今日（2027-01-01）如實顯示 `#lawExpiryBanner` 低調黃條並保持試算開放，待 2027 挪威官方稅率確認後再獨立更新法規參數。
+- **三方對拍與全套驗收（全綠）**：
+  - 獨立 Oracle：`10 / 10 PASS`（涵蓋 `LAW-SPEC.md` 全 5 案、0 邊界、phase-in、Finnmark、2025 雙案）。
+  - 影子三方對拍（舊 `calc.js` × 新引擎 × Oracle）：**1,440 組（240 邊界 + 1,200 固定種子隨機）`diffCount = 0`**，守恆不變量全數通過。
+  - `node --test tools/verify.mjs`：**21 / 21 PASS**。
+  - `node tools/verify-calc-app.mjs no-skatt-netto --require-law-spec --smoke`：**ok: true**（R230 `6/6`、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）。
+  - 雙端隔離 Chrome E2E 與截圖自評（評審團 2.1）：**95 / 100**（P0 = 0、P1 = 0、P2 = 0）；桌機 `1280×800` `shRatio=1.196`、`headerHeight=44px`、`scrollWidth=1265`；手機 `390×844` Tab 1 `shRatio=1.395`、Tab 2 `shRatio=1.322`、`headerHeight=44px`、`scrollWidth=390`、`tinyControls: []`；`offline.html` `file://` 零錯誤；修正手機 Toast `Undo` 按鈕裁切與輸入框 `44px` 高度，並將 `[hidden]` 移至全域以符合 R202 列印防護。
+- **母版缺口回報（供 `webapp-kit` 共通規範立案）**：`calculator-kit@1.1.0` 尚無通用分段稅階 DAG 單調二分反推算子（僅有 `solve.monotoneLinear`），故 `Target Net → Gross` 由本案 `calc.js` 薄殼呼叫同一 `engine.evaluate` 執行；另因 `no-skatt-netto` 尚未註冊於 `audit.mjs`（`App not enrolled`），無法直接以 `audit.mjs submit` 綁定本案 slug 投遞，特於交接文件與最終回覆列出建議共通規範窗口補登。
+- **GitHub 發布紀錄（v002）**：將於本輪乾淨提交並透過 `node tools/publish.mjs`（自動將 `v001` 歸檔至 `history/v001.html` 並推送 `v002`）及 `publish-app.mjs no-skatt-netto --sync --queue` 同步公開目錄佇列。

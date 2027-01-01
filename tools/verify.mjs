@@ -435,3 +435,46 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit single-engine parity, strict negative/empty rejection, inverse check, and legacy state migration', () => {
+  // Negative, empty, malformed, and overflow inputs must be strictly rejected (NO-SKATT-NETTO-P1-001)
+  assert.equal(calc.parseNokInput('-1').status, 'invalid');
+  assert.equal(calc.parseNokInput('−1').status, 'invalid');
+  assert.equal(calc.parseNokInput('－1').status, 'invalid');
+  assert.equal(calc.parseNokInput('').status, 'missing');
+  assert.equal(calc.parseNokInput('', { allowEmpty: true }).status, 'ok');
+  assert.equal(calc.parseNokInput('abc').status, 'invalid');
+  assert.equal(calc.parseNokInput('650 000').nok, 650_000);
+  assert.equal(calc.parseNokInput('650,000').nok, 650_000);
+  assert.equal(calc.parseNokInput('100000001').status, 'outOfRange');
+
+  assert.equal(calc.evaluateSalary({ year: 2026, direction: 'net', period: 'monthly', amountNok: -1 }).ok, false);
+  assert.equal(calc.evaluateSalary({ year: 2026, direction: 'net', period: 'annual', amountNok: 100_000_000 }).ok, false);
+
+  // Reverse Target Net -> Gross round-trip check (monthly 50,000 -> annual net 600,000)
+  const rev50k = calc.evaluateSalary({ year: 2026, direction: 'net', period: 'monthly', amountNok: 50_000 });
+  assert.equal(rev50k.ok, true);
+  assert.ok(rev50k.netOre >= 600_000 * 100);
+  assert.ok(rev50k.roundTripDiffOre >= 0 && rev50k.roundTripDiffOre <= 100);
+  const oneOreBelow = calc.calcFromAnnualGrossOre(rev50k.grossOre - 1, { year: 2026 });
+  assert.ok(oneOreBelow.netOre < 600_000 * 100, 'Solver must return minimum gross reaching target net');
+  assert.equal(rev50k.netOre + rev50k.totalTaxOre, rev50k.grossOre);
+
+  // Legacy index.html script load order includes calc-kit.js and calc-descriptor.js before calc.js
+  const page = read('index.html');
+  const iKit = page.indexOf('./calc-kit.js');
+  const iDesc = page.indexOf('./calc-descriptor.js');
+  const iCalc = page.indexOf('./calc.js');
+  assert.ok(iKit > 0 && iDesc > iKit && iCalc > iDesc, 'calc-kit.js and calc-descriptor.js must precede calc.js');
+
+  // Legacy v1 state & new exactAnnual round-trip compatibility (migration + rollback check)
+  const legacySaved = { year: 2025, direction: 'net', period: 'annual', amountNok: 450_000, extraDeductionNok: 12_000, finnmark: true, activeTab: 'breakdown' };
+  const normLegacy = calc.normalizeConfig(legacySaved);
+  assert.deepEqual(normLegacy, { year: 2025, direction: 'net', period: 'annual', amountNok: 450_000, extraDeductionNok: 12_000, finnmark: true });
+  const upgradedSaved = { ...legacySaved, period: 'monthly', amountNok: 54_167, exactAnnual: 650_000 };
+  const rollbackNorm = calc.normalizeConfig(upgradedSaved);
+  assert.equal(rollbackNorm.amountNok, 54_167);
+  assert.equal(rollbackNorm.period, 'monthly');
+  assert.equal(rollbackNorm.finnmark, true);
+  assert.equal(rollbackNorm.extraDeductionNok, 12_000);
+});

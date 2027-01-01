@@ -1,6 +1,6 @@
 # no-skatt-netto 專案知識庫
 
-> 最後壓縮日期：2026-12-27
+> 最後壓縮日期：2027-01-01
 > 本檔為 `no-skatt-netto` 專案專屬知識（隨專案 Git 保存，壓縮維持 ≤ 150 行）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -32,12 +32,17 @@
 - **2026-12-27｜Target Net → Gross 二分反推｜** 在整數 øre 單調稅函數上做二分搜尋，確保任何目標實領皆可在 O(log N) 内收斂到最精確毛薪且零負債尾差。
 
 ### 踩坑與解法
+- **2027-01-01｜`calculator-kit@1.1.0` 換代與 `Target Net → Gross` 反推缺口｜** `descriptor.json` 原生 `solve.monotoneLinear` 僅支援線性函數，無法直接表達挪威分段累進 Trinnskatt + 99,650 門檻；解法為將 forward 規則 100% 移入 `descriptor.json`（雙 `ruleSets` 2025/2026 + 整數 øre `moneyDigits: 2`），並在薄殼 `calc.js` 呼叫同一 `engine.evaluate` 做整數 øre 二分搜尋（零重複公式）。
+- **2027-01-01｜挪威 Trinnskatt 階寬乘稅率皆為精確整數 øre｜** 2025 與 2026 的 T1–T4 階距乘上各階稅率皆無小數 øre 餘數，因此 `roundAt: 'perTier'` 與 `'total'` 在合法輸入下 100% 等價；1,440 組對拍 `diffCount = 0`。
+- **2027-01-01｜R202 列印防護 `[hidden]` 不可包在 `@media screen` 內｜** `stability-lint --strict` 要求全域保留 `[hidden] { display: none !important; }`，避免列印時 `#lawExpiryBanner` 或隱藏明細列外洩。
+- **2027-01-01｜手機 Popover Toast 搭配 `Undo` 按鈕防裁切｜** `#toast` 須設 `width: max-content; max-width: calc(100vw - 24px); border-radius: 14px;` 並對 `#undoBtn` 設 `flex: 0 0 auto; white-space: nowrap;`，否則 390px 手機長句換行會擠切右側按鈕。
 - **2026-12-27｜`offline.html` 外連白名單與法規官網連結｜** `tools/verify.mjs` 僅允許 `#moreApps` 與 `#feedback` 兩類外部 `<a href>`；若在頁面直接放官方機構超連結會被 `badRefs` 攔截，改以純文字顯示 `skatteetaten.no/satser` 並將完整網址置於 `calc.js` 的 `LAW_META.officialUrl` 供腳本盤點。
 - **2026-12-27｜`new.mjs` 與既有寫入鎖衝突｜** 若外層已透過 `lock.mjs acquire` 取鎖，呼叫 `new.mjs` 前須設定 `WEBAPP_LOCK_TOKEN`，否則 `siblingWriter` 會誤等同一鎖而逾時。
 
 ### 🚫 故意不做／已否決方案
 - 不在主頁放置複雜房產財產稅（Formuesskatt）或股利調整（Skjermingsfradrag），避免稀釋 80/20 薪資試算焦點（改由可摺疊「額外扣除額」欄位支應）。
+- 不因 `calculator-kit` 換代而自動順延 `reviewDue`（維持 `2026-12-31`，待 2027 挪威官方稅率確認後獨立升版）。
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-（已於 2026-12-27 初版整理併入前三層）
+（已於 2027-01-01 完成 A 軌換代知識併入前三層；待共通規範窗口補登 `solve.monotoneDag` 母版缺口提案）
